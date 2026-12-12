@@ -105,11 +105,17 @@ table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;p
 #login button{margin-top:12px;width:100%;font:600 16px Inter,sans-serif;padding:12px;border:0;border-radius:10px;background:var(--g);color:#fff;cursor:pointer}
 #login .m{margin-top:14px;font-size:14px}#login .m.err{color:#c2283c}
 #userbar{position:fixed;right:10px;bottom:10px;z-index:5;font-size:13px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;display:flex;gap:10px;align-items:center}
+#userbar[hidden]{display:none}#login a{color:var(--gd)}
 #userbar button{font:inherit;border:0;background:none;color:var(--gd);cursor:pointer;padding:0}
 body.out>header,body.out>section,body.out>div.tools{display:none}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
-<div id="login" hidden><h1>Preventivos IMSS Bienestar</h1><p>Escribe tu correo y te mandamos un enlace para entrar. Solo entran correos autorizados.</p><form id="lf"><input id="le" type="email" required placeholder="tu@correo.com" autocomplete="email"><button>Mandarme el enlace</button></form><div class="m" id="lm"></div></div>
-<div id="userbar" hidden><span id="ub"></span><button id="lo">Salir</button></div>
+<div id="login" hidden><h1>Preventivos IMSS Bienestar</h1>
+<form id="lf"><p>Entra con tu correo y tu contraseña.</p><input id="le" type="email" required placeholder="tu@correo.com" autocomplete="username"><input id="lp" type="password" required placeholder="Contraseña" autocomplete="current-password" style="margin-top:10px"><button>Entrar</button>
+<p style="margin-top:14px"><a href="#" id="toAct">Primera vez, o se te olvidó la contraseña: tengo un código</a></p></form>
+<form id="af" hidden><p>Escribe el código que te dio Arturo y elige tu contraseña (mínimo 8 caracteres). El código sirve una sola vez y vence en 48 horas.</p><input id="ae" type="email" required placeholder="tu@correo.com" autocomplete="username"><input id="ac" required placeholder="Código" autocomplete="one-time-code" style="margin-top:10px;text-transform:uppercase"><input id="ap" type="password" required minlength="8" placeholder="Nueva contraseña" autocomplete="new-password" style="margin-top:10px"><input id="ap2" type="password" required minlength="8" placeholder="Repite la contraseña" autocomplete="new-password" style="margin-top:10px"><button>Guardar y entrar</button>
+<p style="margin-top:14px"><a href="#" id="toLog">Ya tengo contraseña</a></p></form>
+<div class="m" id="lm"></div></div>
+<div id="userbar" hidden><span id="ub"></span><button id="inv">Invitar</button><button id="pw">Cambiar contraseña</button><button id="lo">Salir</button></div>
 <header class="band hero"><div class="wrap">
  <div>
   <h1>Preventivos IMSS Bienestar</h1>
@@ -286,15 +292,28 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadAll()}
 const SB=supabase.createClient("https://jdvyhrsuphyfbrqqxesc.supabase.co","eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpkdnlocnN1cGh5ZmJycXF4ZXNjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwODk1MTIsImV4cCI6MjExMjY2NTUxMn0.O9QalzAIvKLw-iKhvQpmF_iHi_1EUpdU5bfir7znzwo",{auth:{persistSession:true,detectSessionInUrl:true,flowType:'implicit'}});
 document.body.classList.add('out');
 const $=id=>document.getElementById(id);
-function showLogin(t,err){document.body.classList.add('out');$('login').hidden=false;$('userbar').hidden=true;$('lm').textContent=t||'';$('lm').className='m'+(err?' err':'')}
-let sending=false,sentAt=0;
-$('lf').addEventListener('submit',async e=>{e.preventDefault();const email=$('le').value.trim().toLowerCase();if(!email||sending)return;
- if(Date.now()-sentAt<60000){showLogin('Ya te mandamos el enlace a '+email+'. Revisa tu correo (y la carpeta de spam). Puedes pedir otro en un minuto.');return}
- sending=true;const btn=$('lf').querySelector('button');btn.disabled=true;$('lm').textContent='Enviando…';$('lm').className='m';
- const {error}=await SB.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
- sending=false;btn.disabled=false;
- if(error)showLogin(/rate|seconds/i.test(error.message)?'Espera un minuto antes de pedir otro enlace. Si ya pediste uno, revisa tu correo.':'No se pudo mandar el enlace. Si ya pediste uno hace poco, revisa tu correo antes de intentar otra vez.',true);
- else{sentAt=Date.now();showLogin('Listo. Revisa tu correo ('+email+') y abre el enlace en este mismo teléfono o computadora.')}});
+function showLogin(t,err){document.body.classList.add('out');$('login').hidden=false;$('userbar').hidden=true;lmsg(t,err)}
+function lmsg(t,err){$('lm').textContent=t||'';$('lm').className='m'+(err?' err':'')}
+function mode(act){$('lf').hidden=act;$('af').hidden=!act;lmsg('')}
+$('toAct').onclick=e=>{e.preventDefault();$('ae').value=$('le').value;mode(true)};
+$('toLog').onclick=e=>{e.preventDefault();mode(false)};
+function busy(f,on){f.querySelector('button').disabled=on}
+$('lf').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(f.querySelector('button').disabled)return;busy(f,true);lmsg('Entrando…');
+ const {error}=await SB.auth.signInWithPassword({email:$('le').value.trim().toLowerCase(),password:$('lp').value});busy(f,false);
+ if(error)lmsg(/invalid/i.test(error.message)?'Correo o contraseña incorrectos. Si es tu primera vez, usa el enlace de abajo con tu código.':'No se pudo entrar: '+error.message,true)});
+$('af').addEventListener('submit',async e=>{e.preventDefault();const f=e.target;if(f.querySelector('button').disabled)return;
+ const email=$('ae').value.trim().toLowerCase(),pass=$('ap').value;if(pass!==$('ap2').value){lmsg('Las contraseñas no coinciden.',true);return}
+ busy(f,true);lmsg('Guardando…');
+ const r=await SB.rpc('activar_cuenta',{p_email:email,p_codigo:$('ac').value.trim().toUpperCase(),p_pass:pass});
+ if(r.error){busy(f,false);lmsg(r.error.message||'No se pudo guardar.',true);return}
+ const {error}=await SB.auth.signInWithPassword({email,password:pass});busy(f,false);
+ if(error)lmsg('Contraseña guardada, pero no se pudo entrar: '+error.message,true)});
+function dlg(html){const d=document.createElement('div');d.className='dlg';d.innerHTML='<div>'+html+'</div>';document.body.append(d);d.addEventListener('click',e=>{if(e.target===d||e.target.dataset.x!=null)d.remove()});return d}
+$('pw').onclick=()=>{const d=dlg('<p style="margin:0 0 10px">Nueva contraseña (mínimo 8 caracteres):</p><form><input type="password" required minlength="8" autocomplete="new-password" style="width:100%;font:inherit;padding:10px"><div class="btns"><button type="button" data-x>Cancelar</button><button class="ok">Guardar</button></div><p class="r" style="margin:8px 0 0"></p></form>');
+ const f=d.querySelector('form');f.onsubmit=async e=>{e.preventDefault();const {error}=await SB.auth.updateUser({password:f.querySelector('input').value});f.querySelector('.r').textContent=error?'No se pudo: '+error.message:'Listo, contraseña guardada.';if(!error)setTimeout(()=>d.remove(),1500)};f.querySelector('input').focus()};
+$('inv').onclick=async()=>{const a=await SB.from('autorizados').select('email,nombre').order('nombre');
+ const d=dlg('<p style="margin:0 0 10px">Genera un código para que alguien autorizado cree su contraseña (o la cambie si la olvidó). Mándaselo por WhatsApp o dícelo; vence en 48 horas y sirve una vez.</p><form><select style="width:100%;font:inherit;padding:10px">'+(a.data||[]).map(x=>'<option value="'+x.email+'">'+x.nombre+' ('+x.email+')</option>').join('')+'</select><div class="btns"><button type="button" data-x>Cerrar</button><button class="ok">Generar código</button></div><p class="r" style="margin:10px 0 0;font-size:20px;font-weight:700;letter-spacing:2px"></p></form>');
+ const f=d.querySelector('form');f.onsubmit=async e=>{e.preventDefault();const r=await SB.rpc('generar_invitacion',{p_email:f.querySelector('select').value});f.querySelector('.r').textContent=r.error?'No se pudo: '+r.error.message:'Código: '+r.data}};
 $('lo').onclick=async()=>{await SB.auth.signOut().catch(()=>{});showLogin('Saliste. Escribe tu correo para volver a entrar.')};
 const urlErr=new URLSearchParams(location.hash.slice(1)+'&'+location.search.slice(1)).get('error_description');
 function cleanUrl(){if(location.hash||location.search)history.replaceState(null,'',location.pathname)}
@@ -309,7 +328,7 @@ async function boot(session){
  $('login').hidden=true;document.body.classList.remove('out');$('userbar').hidden=false;$('ub').textContent=NAMES[email]||email;
  window.startApp(c.data.data,SB,email,NAMES);
 }
-SB.auth.getSession().then(({data})=>{cleanUrl();if(!data.session&&urlErr){showLogin('Ese enlace ya no sirve (vence rápido y se usa una sola vez). Pide uno nuevo.',true);return}boot(data.session)}).catch(()=>{cleanUrl();showLogin('No se pudo entrar con ese enlace. Pide uno nuevo.',true)});
+SB.auth.getSession().then(({data})=>{cleanUrl();if(!data.session&&urlErr){showLogin('');return}boot(data.session)}).catch(()=>{cleanUrl();showLogin('')});
 SB.auth.onAuthStateChange((ev,session)=>{if(ev==='SIGNED_IN'&&session)setTimeout(()=>boot(session),0);if(ev==='SIGNED_OUT'&&started)showLogin('Tu sesión se cerró. Escribe tu correo para volver a entrar.')});
 </script>
 </body></html>
