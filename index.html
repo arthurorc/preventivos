@@ -287,10 +287,14 @@ const SB=supabase.createClient("https://jdvyhrsuphyfbrqqxesc.supabase.co","eyJhb
 document.body.classList.add('out');
 const $=id=>document.getElementById(id);
 function showLogin(t,err){document.body.classList.add('out');$('login').hidden=false;$('userbar').hidden=true;$('lm').textContent=t||'';$('lm').className='m'+(err?' err':'')}
-$('lf').addEventListener('submit',async e=>{e.preventDefault();const email=$('le').value.trim().toLowerCase();if(!email)return;$('lm').textContent='Enviando…';$('lm').className='m';
+let sending=false,sentAt=0;
+$('lf').addEventListener('submit',async e=>{e.preventDefault();const email=$('le').value.trim().toLowerCase();if(!email||sending)return;
+ if(Date.now()-sentAt<60000){showLogin('Ya te mandamos el enlace a '+email+'. Revisa tu correo (y la carpeta de spam). Puedes pedir otro en un minuto.');return}
+ sending=true;const btn=$('lf').querySelector('button');btn.disabled=true;$('lm').textContent='Enviando…';$('lm').className='m';
  const {error}=await SB.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
- if(error)showLogin(/rate|seconds/i.test(error.message)?'Espera un momento antes de pedir otro enlace.':'No se pudo mandar el enlace: '+error.message,true);
- else showLogin('Listo. Revisa tu correo ('+email+') y abre el enlace en este mismo teléfono o computadora.')});
+ sending=false;btn.disabled=false;
+ if(error)showLogin(/rate|seconds/i.test(error.message)?'Espera un minuto antes de pedir otro enlace. Si ya pediste uno, revisa tu correo.':'No se pudo mandar el enlace. Si ya pediste uno hace poco, revisa tu correo antes de intentar otra vez.',true);
+ else{sentAt=Date.now();showLogin('Listo. Revisa tu correo ('+email+') y abre el enlace en este mismo teléfono o computadora.')}});
 $('lo').onclick=async()=>{await SB.auth.signOut();location.reload()};
 let started=false;
 async function boot(session){
