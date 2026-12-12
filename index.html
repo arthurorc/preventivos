@@ -283,7 +283,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadAll()}
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
 <script>
-const SB=supabase.createClient("https://PENDIENTE.supabase.co","PENDIENTE",{auth:{persistSession:true,detectSessionInUrl:true,flowType:'pkce'}});
+const SB=supabase.createClient("https://jdvyhrsuphyfbrqqxesc.supabase.co","eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpkdnlocnN1cGh5ZmJycXF4ZXNjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwODk1MTIsImV4cCI6MjExMjY2NTUxMn0.O9QalzAIvKLw-iKhvQpmF_iHi_1EUpdU5bfir7znzwo",{auth:{persistSession:true,detectSessionInUrl:true,flowType:'pkce'}});
 document.body.classList.add('out');
 const $=id=>document.getElementById(id);
 function showLogin(t,err){document.body.classList.add('out');$('login').hidden=false;$('userbar').hidden=true;$('lm').textContent=t||'';$('lm').className='m'+(err?' err':'')}
