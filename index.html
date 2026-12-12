@@ -281,9 +281,9 @@ db.channel('cambios')
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadAll()});
 }
 </script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
-const SB=supabase.createClient("https://jdvyhrsuphyfbrqqxesc.supabase.co","eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpkdnlocnN1cGh5ZmJycXF4ZXNjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwODk1MTIsImV4cCI6MjExMjY2NTUxMn0.O9QalzAIvKLw-iKhvQpmF_iHi_1EUpdU5bfir7znzwo",{auth:{persistSession:true,detectSessionInUrl:true,flowType:'pkce'}});
+const SB=supabase.createClient("https://jdvyhrsuphyfbrqqxesc.supabase.co","eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpkdnlocnN1cGh5ZmJycXF4ZXNjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwODk1MTIsImV4cCI6MjExMjY2NTUxMn0.O9QalzAIvKLw-iKhvQpmF_iHi_1EUpdU5bfir7znzwo",{auth:{persistSession:true,detectSessionInUrl:true,flowType:'implicit'}});
 document.body.classList.add('out');
 const $=id=>document.getElementById(id);
 function showLogin(t,err){document.body.classList.add('out');$('login').hidden=false;$('userbar').hidden=true;$('lm').textContent=t||'';$('lm').className='m'+(err?' err':'')}
@@ -295,7 +295,9 @@ $('lf').addEventListener('submit',async e=>{e.preventDefault();const email=$('le
  sending=false;btn.disabled=false;
  if(error)showLogin(/rate|seconds/i.test(error.message)?'Espera un minuto antes de pedir otro enlace. Si ya pediste uno, revisa tu correo.':'No se pudo mandar el enlace. Si ya pediste uno hace poco, revisa tu correo antes de intentar otra vez.',true);
  else{sentAt=Date.now();showLogin('Listo. Revisa tu correo ('+email+') y abre el enlace en este mismo teléfono o computadora.')}});
-$('lo').onclick=async()=>{await SB.auth.signOut();location.reload()};
+$('lo').onclick=async()=>{await SB.auth.signOut().catch(()=>{});showLogin('Saliste. Escribe tu correo para volver a entrar.')};
+const urlErr=new URLSearchParams(location.hash.slice(1)+'&'+location.search.slice(1)).get('error_description');
+function cleanUrl(){if(location.hash||location.search)history.replaceState(null,'',location.pathname)}
 let started=false;
 async function boot(session){
  if(!session){showLogin('');return}
@@ -307,7 +309,7 @@ async function boot(session){
  $('login').hidden=true;document.body.classList.remove('out');$('userbar').hidden=false;$('ub').textContent=NAMES[email]||email;
  window.startApp(c.data.data,SB,email,NAMES);
 }
-SB.auth.getSession().then(({data})=>boot(data.session));
-SB.auth.onAuthStateChange((ev,session)=>{if(ev==='SIGNED_IN')boot(session);if(ev==='SIGNED_OUT')location.reload()});
+SB.auth.getSession().then(({data})=>{cleanUrl();if(!data.session&&urlErr){showLogin('Ese enlace ya no sirve (vence rápido y se usa una sola vez). Pide uno nuevo.',true);return}boot(data.session)}).catch(()=>{cleanUrl();showLogin('No se pudo entrar con ese enlace. Pide uno nuevo.',true)});
+SB.auth.onAuthStateChange((ev,session)=>{if(ev==='SIGNED_IN'&&session)setTimeout(()=>boot(session),0);if(ev==='SIGNED_OUT'&&started)showLogin('Tu sesión se cerró. Escribe tu correo para volver a entrar.')});
 </script>
 </body></html>
