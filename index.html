@@ -197,7 +197,7 @@ details.dud table{border-collapse:collapse;width:100%;margin-top:8px}details.dud
 <body>
 <div id="login" class="hide"><h1>Preventivos IMSS Bienestar</h1>
 <form id="lf"><p>Entra con tu correo y tu contraseña.</p><input id="le" type="email" required placeholder="tu@correo.com" autocomplete="username"><input id="lp" type="password" required placeholder="Contraseña" autocomplete="current-password"><button>Entrar</button>
-<p style="margin-top:14px"><a href="#" id="toAct">Primera vez, o se te olvidó la contraseña: tengo un código</a></p></form>
+<p style="margin-top:14px">Entra con tu misma cuenta de la app de reportes. Si olvidaste tu contraseña, pídele a Arturo que la restablezca.</p><a href="#" id="toAct" class="hide"></a></form>
 <form id="af" class="hide"><p>Escribe el código que te dio Arturo y elige tu contraseña (mínimo 8 caracteres). El código sirve una sola vez y vence en 48 horas.</p><input id="ae" type="email" required placeholder="tu@correo.com" autocomplete="username"><input id="ac" required placeholder="Código" autocomplete="one-time-code" style="text-transform:uppercase"><input id="ap" type="password" required minlength="8" placeholder="Nueva contraseña" autocomplete="new-password"><input id="ap2" type="password" required minlength="8" placeholder="Repite la contraseña" autocomplete="new-password"><button>Guardar y entrar</button>
 <p style="margin-top:14px"><a href="#" id="toLog">Ya tengo contraseña</a></p></form>
 <div class="m" id="lm"></div></div>
@@ -208,7 +208,7 @@ details.dud table{border-collapse:collapse;width:100%;margin-top:8px}details.dud
  <h1>Preventivos IMSS Bienestar</h1>
  <div class="tabs" id="tabs"><button data-tab="d" aria-pressed="true">Tablero</button><button data-tab="u" aria-pressed="false">Unidades</button></div>
  <div class="gl"><b id="gp">0%</b><div class="gbar" id="gb"></div><span class="gk" id="gk"></span></div>
- <div class="menu" id="menu"><button class="btn" id="mbtn">Cuenta ▾</button><div class="pop"><div class="who" id="ub"></div><button id="inv">Invitar a alguien</button><button id="pw">Cambiar contraseña</button><button id="lo">Salir</button></div></div>
+ <div class="menu" id="menu"><button class="btn" id="mbtn">Cuenta ▾</button><div class="pop"><div class="who" id="ub"></div><button id="inv" class="hide">Invitar a alguien</button><button id="pw">Cambiar contraseña</button><button id="lo">Salir</button></div></div>
 </header>
 <div id="scrim"></div>
 <section class="dash" id="dash">
@@ -248,7 +248,7 @@ details.dud table{border-collapse:collapse;width:100%;margin-top:8px}details.dud
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
 <script>
-const SB=supabase.createClient("https://jdvyhrsuphyfbrqqxesc.supabase.co","eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpkdnlocnN1cGh5ZmJycXF4ZXNjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTcwODk1MTIsImV4cCI6MjExMjY2NTUxMn0.O9QalzAIvKLw-iKhvQpmF_iHi_1EUpdU5bfir7znzwo",{auth:{persistSession:true,detectSessionInUrl:true,flowType:'implicit'}});
+const SB=supabase.createClient("https://jpbuagozepojxyovlihn.supabase.co","sb_publishable_7g0ekdbkyd2ugjGzT91_zQ_IJ78z4-H",{auth:{persistSession:true,detectSessionInUrl:true,flowType:'implicit'}});
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function lmsg(t,err){$('lm').textContent=t||'';$('lm').className='m'+(err?' err':'')}
@@ -281,7 +281,7 @@ async function boot(session){
  if(!session){showLogin('');return}
  if(started)return;started=true;
  const email=(session.user.email||'').toLowerCase();
- const [c,a]=await Promise.all([SB.from('catalogo').select('data').eq('id',1).maybeSingle(),SB.from('autorizados').select('email,nombre')]);
+ const [c,a]=await Promise.all([SB.from('prev_catalogo').select('data').eq('id',1).maybeSingle(),SB.rpc('prev_nombres')]);
  if(c.error||!c.data){started=false;showLogin('El correo '+email+' no está autorizado para ver esta página. Pide acceso a Arturo.',true);return}
  const NAMES={};(a.data||[]).forEach(x=>NAMES[x.email]=x.nombre);
  $('login').classList.add('hide');$('app').classList.remove('hide');$('ub').textContent=NAMES[email]||email;
@@ -413,11 +413,11 @@ async function setDone(ids,on){
  const prev={};ids.forEach(id=>prev[id]=hechos[id]);
  ids.forEach(id=>{if(on)hechos[id]={d:today(),by:ME,t:Date.now()};else delete hechos[id]});render();
  ids.forEach(id=>pending.add(id));
- const r=on?await db.from('hechos').upsert(ids.map(id=>({id,d:today()}))):await db.from('hechos').delete().in('id',ids);
+ const r=await db.rpc('pagina_marcar',{p_ids:ids,p_on:on,p_fecha:today()});
  ids.forEach(id=>pending.delete(id));
  if(r.error){ids.forEach(id=>{if(prev[id])hechos[id]=prev[id];else delete hechos[id]});render();msg('No se guardaron '+ids.length+' cambios. Revisa tu conexión e intenta de nuevo.',true)}
 }
-async function setVis(id,d){const prev=visitas[id];if(d)visitas[id]=d;else delete visitas[id];render();const r=d?await db.from('visitas').upsert({sitio:id,d}):await db.from('visitas').delete().eq('sitio',id);if(r.error){if(prev)visitas[id]=prev;else delete visitas[id];render();msg('No se guardó la fecha de visita. Intenta de nuevo.',true)}}
+async function setVis(id,d){const prev=visitas[id];if(d)visitas[id]=d;else delete visitas[id];render();const r=d?await db.from('prev_visitas').upsert({sitio:id,d}):await db.from('prev_visitas').delete().eq('sitio',id);if(r.error){if(prev)visitas[id]=prev;else delete visitas[id];render();msg('No se guardó la fecha de visita. Intenta de nuevo.',true)}}
 const closeF=()=>document.body.classList.remove('fopen');
 $('fbtn').onclick=()=>document.body.classList.add('fopen');$('scrim').onclick=closeF;
 $('mes').onchange=e=>{st.m=e.target.value;render()};
@@ -436,17 +436,17 @@ document.addEventListener('click',e=>{
 let qT;$('q').addEventListener('input',e=>{clearTimeout(qT);qT=setTimeout(()=>{st.q=norm(e.target.value.trim());renderSites()},200)});
 $('dud').innerHTML=S.filter(s=>s.duda).map(s=>`<tr><td>${esc(s.n)}</td><td>${esc(s.asig)} (${esc(s.alias)})</td><td>${esc(s.ing)}</td><td>${esc(s.duda)}</td></tr>`).join('');
 document.body.classList.add('tabd');render();msg('Cargando checks…');
-const rowH=x=>({d:x.d,by:x.by_email,t:Date.parse(x.t)});
+const rowH=x=>({d:x.hecho_fecha,by:x.hecho_email,t:Date.parse(x.actualizado)});
 async function loadAll(){
- const [h,v]=await Promise.all([db.from('hechos').select('id,d,by_email,t'),db.from('visitas').select('sitio,d')]);
+ const [h,v]=await Promise.all([db.from('preventivos').select('id,hecho_fecha,hecho_email,actualizado').not('hecho_fecha','is',null).range(0,4999),db.from('prev_visitas').select('sitio,d')]);
  if(h.error||v.error){msg('No se pudieron cargar los checks. Recarga la página.',true);return}
  const nh={};h.data.forEach(x=>nh[x.id]=rowH(x));pending.forEach(id=>{if(hechos[id])nh[id]=hechos[id];else delete nh[id]});hechos=nh;
  const nv={};v.data.forEach(x=>{if(S[x.sitio])nv[x.sitio]=x.d});visitas=nv;msg('');render();
 }
 loadAll();
 db.channel('cambios')
- .on('postgres_changes',{event:'*',schema:'public',table:'hechos'},p=>{if(p.eventType==='DELETE'){if(!pending.has(p.old.id))delete hechos[p.old.id]}else hechos[p.new.id]=rowH(p.new);render()})
- .on('postgres_changes',{event:'*',schema:'public',table:'visitas'},p=>{if(p.eventType==='DELETE')delete visitas[p.old.sitio];else visitas[p.new.sitio]=p.new.d;render()})
+ .on('postgres_changes',{event:'*',schema:'public',table:'preventivos'},p=>{const x=p.eventType==='DELETE'?null:p.new,id=(x||p.old).id;if(pending.has(id))return;if(x&&x.hecho_fecha)hechos[id]=rowH(x);else delete hechos[id];render()})
+ .on('postgres_changes',{event:'*',schema:'public',table:'prev_visitas'},p=>{if(p.eventType==='DELETE')delete visitas[p.old.sitio];else visitas[p.new.sitio]=p.new.d;render()})
  .subscribe(s=>{if(s==='SUBSCRIBED')loadAll()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)loadAll()});
 }
